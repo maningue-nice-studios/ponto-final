@@ -1,6 +1,6 @@
 # Ponto Final
 
-**The red light run.** A small game from Maningue Nice Studios, set in Maputo.
+**The red light run.** A small game from Maningue Nice Studios, set in Maputo, on Avenida Eduardo Mondlane.
 
 You are Zito, a cobrador. The chapa stops at a red light. Jump out, buy pão com badjia from Mama's stall, and get back to the door before the light turns green. If you are late, run, and leap for it.
 
@@ -38,12 +38,25 @@ Plain JavaScript drawing on one canvas, with no libraries.
 | `js/base.js` | helpers, and every word in the game in both languages |
 | `js/sim.js` | the rules: running, jumping, traffic, the light. `PF.K` and `level(n)` hold the tuning |
 | `js/people.js` | the people, drawn from a small skeleton |
-| `js/street.js` | chapas, cars, motorbikes, Mama's stall, trees and buildings |
+| `js/street.js` | Mama's stall, crates, traffic lights, lamp posts and trees |
+| `js/vehicles.js` | chapas, cars, txopelas and motorbikes. The chapas and their slogans are a list at the top |
+| `js/avenue.js` | the north side of the avenue, building by building, and the three lights |
 | `js/game.js` | camera, speech bubbles, score, title and end screens |
 | `js/sound.js` | every sound and the radio tune, calculated from numbers |
 | `js/main.js` | keys, touch, gamepad, screen size |
 
 `js/sim.js` draws nothing, so scripts can play it. After `npm install`, `npm run bots` plays many games and prints how often each light is missed, and `npm run fuzz` presses random keys to look for anything that breaks.
+
+## The street
+
+The far side of the road is the real one, from Cinema Charlot to the corner of Ponto Final, in the order Natu remembers it. The lights follow each other: Ponto Final (Av. Guerra Popular), Rua José Macamo, Cinema Charlot (Rua Dona Leonor), and round again.
+
+- **From OpenStreetMap:** the order of the streets, the strip in the middle, the cinema, the lights at Av. Guerra Popular and the bus stops named Ponto Final there. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL.
+- **From photographs, used only to look at:** the buildings, yellow signal posts, two-armed lamp posts, sandy pavements and old cars. No photograph is in the game.
+- **From Natu's memory:** the names Prédio Marçal and Casa da Bíblia, the slogans on the chapas, and "Careca gelada!". The map calls Rua José Macamo by another name, Rua Manuel António de Sousa.
+- **Made up for the game:** the traffic lights at the two smaller streets, distances, colours of some houses, and every shop that is not named above.
+
+Photographs looked at, on Wikimedia Commons ([Avenida Eduardo Mondlane](https://commons.wikimedia.org/wiki/Category:Avenida_Eduardo_Mondlane_(Maputo))): lucianf (2009, CC BY 2.0), Voice of America (2014, public domain), Maurits Vermeulen (2006, CC BY-SA 2.0), Cornelius Kibelka (2014, CC BY 3.0, and 2015, CC BY-SA 2.0). The cinema, the blocks beside it and the café were checked against the blog [housesofmaputo](https://housesofmaputo.blogspot.com/) by Rogério Gens.
 
 ## Credits
 

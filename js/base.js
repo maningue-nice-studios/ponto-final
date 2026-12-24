@@ -40,6 +40,10 @@ PF.SAY = {
   almost: ['Quase!', 'So close!'],
   bye:    ['Tchau, Zito!', 'Bye, Zito!'],
   yum:    ['Hmm, quentinha!', 'Mmm, still warm!'],
+  careca: ['Careca gelada!', 'Cold bald head!'],
+  today:  ['Hoje não!', 'Not today!'],
+  hat:    ['Obrigado pelo boné!', 'Thanks for the cap!'],
+  hey:    ['O meu boné!', 'My cap!'],
   stay:   ['Come comigo, filho.', 'Come and eat with me, son.'],
 };
 PF.T = {
@@ -54,7 +58,7 @@ PF.T = {
     driver: 'Uma para o motorista: ele espera por ti', missed: 'O chapa foi-se embora!',
     missed2: 'Mas ainda há badjia.', sooner: 'Da próxima vez, corre mais cedo.', again: 'Outra vez', newbest: 'Novo recorde!', got: 'badjias',
     paused: 'Pausa', hungry2: 'Dois semáforos sem badjia. Os passageiros foram a pé!',
-    m: 'som', by: 'Maningue Nice Studios',
+    m: 'som', by: 'Maningue Nice Studios', map: 'Dados do mapa © contribuidores do OpenStreetMap',
   },
   en: {
     sub: 'The red light run', play: 'Tap to play', keyplay: 'Press Space to play',
@@ -67,6 +71,6 @@ PF.T = {
     driver: 'One for the driver: he waits for you', missed: 'The chapa left without you!',
     missed2: 'But there is still badjia.', sooner: 'Next time, start running sooner.', again: 'Again', newbest: 'New best!', got: 'badjias',
     paused: 'Paused', hungry2: 'Two lights with no badjia. The passengers walked!',
-    m: 'sound', by: 'Maningue Nice Studios',
+    m: 'sound', by: 'Maningue Nice Studios', map: 'Map data © OpenStreetMap contributors',
   },
 };

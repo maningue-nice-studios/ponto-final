@@ -47,7 +47,8 @@ PF.Sim = class {
 
   // Puts the next red light, its queue, the seller and the people on the avenue ahead, out of sight.
   nextLight() {
-    const r = this.rng, K = PF.K; this.n++; const L = this.L = this.level(this.n), S = this.S = this.van.x - 56;
+    const r = this.rng, K = PF.K; this.n++; const L = this.L = this.level(this.n), S = this.S = Math.min(this.van.x - 56, this.n > 1 ? this.S - 62 : 1e9);   // at least one real block further on
+    this.J = [...(this.J || []).slice(-2), { S, n: this.n }];
     for (const c of this.cars) if (c !== this.van && c.x < this.van.x) { c.gone = true; c.v0 = 34; c.a = 9; }
     this.van.lane = L.lane; const kinds = ['hatch', 'sedan', 'pickup', 'txopela', 'hatch', 'chapa2'];
     const other = 1 - L.lane; let x = S + 0.7;

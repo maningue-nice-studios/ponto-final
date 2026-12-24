@@ -27,6 +27,7 @@ const SFX = PF.SFX = {
   whoosh: () => norm(band(make(.45, () => noise()), t => 380 + 2600 * Math.sin(Math.PI * Math.min(1, t / .42)), 1.6).map((v, i) => v * Math.sin(Math.PI * Math.min(1, i / SR / .45))), .55),
   thud: () => norm(low(make(.3, t => Math.sin(TAU * (105 * t - 110 * t * t)) * env(t, .002, .08) * 1.6 + noise() * env(t, .001, .03)), 1500), .8),
   pat: () => norm(low(make(.12, t => noise() * env(t, .002, .02)), 1400), .4),
+  careca: () => { const o = buf(.75), tap = f => make(.09, t => Math.sin(TAU * f * t * (1 - t * 2)) * env(t, .001, .018) + noise() * .25 * env(t, .001, .006)); add(o, tap(620), 1); add(o, tap(700), 1, .14); add(o, tap(560), .9, .27); add(o, make(.38, t => Math.sin(TAU * (190 * t + 260 * t * t) + 5 * Math.sin(TAU * 17 * t)) * env(t, .004, .13)), .5, .3); return norm(o, .6); },   // a light pat, and a boing
   splash: () => norm(band(make(.5, t => noise() * env(t, .004, .13)), t => 2600 - 2800 * t, .9), .6),
   plink: () => norm(add(tone(988, .4, .09, [1, .4, .15]), tone(1976, .3, .04), .3), .5),
   ding: () => norm(add(add(tone(1319, .8, .2, [1, .3]), tone(1568, .7, .2, [1, .3]), 1, .09), tone(2093, .6, .18), .8, .18), .5),
@@ -89,7 +90,7 @@ PF.Sound = class {
   play(k, o = {}) {
     if (!this.c || this.c.state !== 'running') return; let rate = 1, v = o.v === undefined ? 1 : o.v;
     if (k === 'step') { v = .3 + .5 * (o.hard || 0); rate = (o.road ? 1.12 : .92) + Math.random() * .16; } if (k === 'plink') rate = Math.pow(2, [0, 2, 4, 5, 7, 9][Math.min(5, o.n - 1)] / 12);
-    if (k === 'voice') { k = { z: 'zito', m: 'mama', d: 'driver', v: 'people', o: 'driver' }[o.who]; rate = .92 + Math.random() * .18; v = .7; } if (k === 'honk') { if (o.kind === 'txopela' || o.kind === 'hatch') k = 'honk2'; rate = .94 + Math.random() * .12; v *= .7; } if (k === 'cheer') rate = .96 + Math.random() * .1;
+    if (k === 'voice') { k = { z: 'zito', m: 'mama', d: 'driver', v: 'people', o: 'driver', j: 'zito', c: 'driver' }[o.who]; rate = .92 + Math.random() * .18; v = .7; } if (k === 'honk') { if (o.kind === 'txopela' || o.kind === 'hatch') k = 'honk2'; rate = .94 + Math.random() * .12; v *= .7; } if (k === 'cheer') rate = .96 + Math.random() * .1;
     const b = this.b[k]; if (!b) return; const c = this.c, s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rate * lerp(.6, 1, this.slow === undefined ? 1 : this.slow); g.gain.value = v; s.connect(g); if (o.pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(o.pan, -1, 1); g.connect(p); p.connect(this.out); } else g.connect(this.out); s.start();
   }
   // Steady sounds: the radio and the engine fade as the chapa gets away from you.

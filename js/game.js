@@ -13,6 +13,9 @@ const DAY = [
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mix = (a, b, t) => a.map((v, i) => Math.round(lerp(v, b[i], t))), rgb = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a === undefined ? 1 : a})`;
 const dayAt = n => { const f = clamp((n - 1) / 2.6, 0, DAY.length - 1), i = Math.min(DAY.length - 2, Math.floor(f)), t = f - i, A = DAY[i], B = DAY[i + 1]; return { sky: A.sky.map((c, k) => rgb(mix(hex(c), hex(B.sky[k]), t))), mul: mix(A.mul, B.mul, t), night: lerp(A.night, B.night, t), sun: [lerp(A.sun[0], B.sun[0], t), lerp(A.sun[1], B.sun[1], t), rgb(mix(hex(A.sun[2]), hex(B.sun[2]), t))] }; };
 
+const BALD = { skin: '#6b3f26', top: '#dfe8ea', legs: '#4b4f58', hair: 'bald', size: 1.04, shoe: '#2b201a' }, JOKER = { skin: '#7d4a2c', top: '#2f7fb8', cap: '#d8842a', hair: 'short' }, JOKER2 = { ...JOKER, cap: null }, BALD2 = { ...BALD, cap: JOKER.cap };
+const poly0 = (g, p) => { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); };
+
 PF.Game = class {
   constructor(o) {
     this.o = o; this.lang = o.lang || 'en'; this.best = o.best || 0; this.snd = o.sound || { play() {}, set() {} }; this.W = 1280; this.touch = false; this.muted = false; this.rt = 0; this.runs = 0;
@@ -21,11 +24,11 @@ PF.Game = class {
   get T() { return PF.T[this.lang]; }
   fresh(mode) {
     this.mode = mode; this.sim = new PF.Sim(this.o.seed ? this.o.seed + this.runs : (Math.random() * 1e9) | 0); this.fx = []; this.says = []; this.pops = []; this.acc = 0; this.slow = 0; this.zoom = 1; this.shake = 0; this.cam = this.sim.van.x - 3; this.door = 0; this.shown = 0; this.ph = 0; this.lean = 0; this.day = 1;
-    this.board = null; this.mood = 'calm'; this.moodT = 0; this.over = null; this.overT = 0; this.ghost = 0; this.banner = null; this.modeT = 0; this.trail = []; this.treat = false; this.boardedT = 9;
+    this.board = null; this.mood = 'calm'; this.moodT = 0; this.over = null; this.overT = 0; this.ghost = 0; this.banner = null; this.modeT = 0; this.trail = []; this.treat = false; this.boardedT = 9; this.yaw = 0; this.bald = null; this.baldT = 4;
     this.V = { s: z => .86 + .0255 * z, sy: z => 425 + 24 * z + .23 * z * z, sx: (x, z) => this.W / 2 + (x - this.cam) * PX * (.86 + .0255 * z) };
     // Skip the long approach the first time: start with the light already ahead.
     if (mode === 'title') for (let i = 0; i < 120 * 9 && this.sim.phase !== 'red'; i++) this.sim.step(1 / 120, {}); else for (let i = 0; i < 120 * 2.2; i++) this.sim.step(1 / 120, {});
-    this.sim.ev.length = 0; this.cam = this.sim.van.x - 3;
+    this.sim.ev.length = 0; this.cam = mode === 'title' ? this.sim.S + 3.4 : this.sim.van.x - 3;
   }
   start() { this.runs++; this.fresh('play'); this.snd.play('start'); }
 
@@ -55,16 +58,38 @@ PF.Game = class {
     if (this.board) { this.board.t += dt / .32; }
     if (!p.inVan && p.heat > .6 && !idle) { this.trail.push({ x: p.x, z: p.z, y: p.y, t: 0 }); } for (const q of this.trail) q.t += dt; this.trail = this.trail.filter(q => q.t < .16);
 
+    // the chapa swings out as it pulls away, and its back comes round
+    this.yaw = damp(this.yaw, p.inVan ? 0 : s.phase === 'miss' ? .62 : s.phase === 'green' && v.v > .4 ? .3 : 0, p.inVan ? 16 : 3, dt); if (this.yaw < .004) this.yaw = 0;
+    this.careca(dt);
+
     // camera
     const door = v.x + PF.K.DOOR; let tx, tz = 1, k = 4.5;
     if (p.inVan) { tx = v.x - (s.phase === 'red' ? 0 : 3.4); k = 5; if (this.boardedT < .9) { tz = 1.22; tx = v.x - 1.5; } }
     else if (s.phase === 'miss' || this.mode === 'over') { tx = p.x - 1; tz = 1.28; k = 3; }
     else if (p.took || s.phase === 'green') { tx = p.x + clamp((door - p.x) * .5, -6.2, 4); }
     else { tx = p.x + clamp((s.stall.x - p.x) * .4, -4, 4.6); if (s.stall.here) tz = 1.13; }
-    if (this.mode === 'title') { tx = v.x + 6.6; tz = 1; }
+    if (this.mode === 'title') { tx = s.S + 3.4; tz = 1; }
     if (this.slow > 0) { tz = 1.5; k = 9; tx = p.x - 1.2; }
     this.cam = damp(this.cam, tx, k, this.slow > 0 ? real : dt); this.cam = p.inVan && v.v > 3 ? this.cam - v.v * dt * .55 : this.cam; this.zoom = damp(this.zoom, tz, this.slow > 0 ? 12 : 3.5, real);
     this.hear(dt);
+  }
+
+  // "Careca gelada!" A hand from the window, a bald man walking by. He comes back, and he learns.
+  // Only a picture and a sound: the rules never see him, and he keeps to the side Zito does not run on.
+  careca(dt) {
+    const s = this.sim, v = s.van, b = this.bald; if (!b) { if (this.mode === 'title' && s.phase === 'red' && v.lane === 1 && (this.baldT -= dt) < 0) this.baldComes(); return; }
+    b.t += dt; const wx = v.x - 1.98; if (v.v > .3 && !b.done) { b.done = true; b.walk = true; }
+    if (!b.met && b.x > wx - .12) { b.met = true; b.at = b.t; b.walk = false; if (b.kind === 1) { b.duck = true; b.ex = 'grin'; this.snd.play('whoosh', { v: .5 }); } else { b.ex = 'gasp'; b.hit = 1; this.snd.play('careca'); if (this.mode !== 'title') this.say('careca', 'j', 1.5); else this.says.push({ k: 'careca', who: 'j', t: 0, d: 1.9 }); } }
+    if (b.met) { const q = b.t - b.at; b.hit = Math.max(0, 1 - q * 4); if (b.kind === 1 && q > .55 && !b.told) { b.told = b.duck = 0; b.told = 1; this.says.push({ k: 'today', who: 'c', t: 0, d: 1.5 }); } if (b.kind === 2 && q > .5 && !b.cap) { b.cap = true; b.ex = 'grin'; this.snd.play('pat'); this.says = this.says.filter(z => z.who !== 'j'); this.says.push({ k: 'hey', who: 'j', t: 0, d: .9 }, { k: 'hat', who: 'c', t: -.8, d: 1.6 }); } if (q > .75) { b.done = true; b.walk = true; b.ex = 'grin'; } }
+    if (b.walk) { const side = b.done && b.z < 9.7 ? 1.5 : 0; b.x += (b.done ? 1.25 : 1.9) * dt; b.z += side * dt; b.ph += dt * 8; } if (b.x > v.x + 17 || b.x < v.x - 30) { this.bald = null; this.baldT = 5; }
+  }
+  baldComes(near) { this.carecas = (this.carecas | 0) + 1; this.bald = { x: this.sim.van.x - (near ? 3.3 : 8), z: 6.34, t: 0, ph: 0, walk: true, ex: 'calm', kind: (this.carecas - 1) % 3, hit: 0 }; }
+  baldHand(g, t, arm) {   // the joker leans out of the front window
+    const b = this.bald, v = this.sim.van, V = this.V, z = v.z + v.wid / 2, S = V.s(z), X = V.sx(v.x, z), Y = V.sy(z), d = b.x - (v.x - 1.98), out = b.met ? clamp(1.35 - (b.t - b.at) * 1.5, 0, 1) : ease(clamp((d + 1.7) / 1.1, 0, 1)); if (v.v > .5) return; const L = b.cap ? JOKER2 : JOKER, wx = X - 84 * S, wy = Y - 85 * S;
+    if (!arm) { g.save(); g.translate(wx, wy); g.scale(-S * .95, S * .95); g.beginPath(); g.rect(-60, -60, 120, 73); g.clip(); g.fillStyle = L.top; g.beginPath(); g.ellipse(0, 26, 20, 16, 0, Math.PI, TAU); g.fill(); PF.head(g, L, b.cap ? 'gasp' : out > .1 ? 'grin' : 'calm', t); g.restore(); return; } if (out < .02) return;
+    const k = V.s(b.z), hx = lerp(wx - 6, V.sx(b.met ? v.x - 1.98 : b.x, b.z) + 3, out), top = V.sy(b.z) - (b.kind === 1 && b.met ? 104 : 121) * k, pat = b.met && b.t - b.at < .5 ? -Math.abs(Math.sin((b.t - b.at) * 19)) * 9 : b.met ? -4 : -13, hy = lerp(wy + 8, top + pat, out), ex = lerp(wx - 2, hx, .5), ey = Math.min(wy + 8, hy) - 7 * out;
+    g.lineCap = 'round'; g.strokeStyle = PF.shade(L.skin, -.05); g.lineWidth = 7.5 * S; g.lineJoin = 'round'; g.beginPath(); g.moveTo(wx - 4, wy + 12); g.lineTo(ex, ey); g.lineTo(hx, hy); g.stroke(); g.strokeStyle = L.top; g.lineWidth = 10.5 * S; g.beginPath(); g.moveTo(wx - 4, wy + 13); g.lineTo(lerp(wx - 4, ex, .5), lerp(wy + 13, ey, .5)); g.stroke(); g.fillStyle = L.skin; g.beginPath(); g.ellipse(hx + 2, hy, 8.5 * S, 5 * S, .12, 0, TAU); g.fill();
+    if (b.hit > 0 && b.kind !== 1) { g.strokeStyle = `rgba(255,240,170,${b.hit})`; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 7; i++) { const a = -Math.PI * (i + .5) / 7; g.moveTo(hx + Math.cos(a) * 20, hy + Math.sin(a) * 16); g.lineTo(hx + Math.cos(a) * (28 + 8 * b.hit), hy + Math.sin(a) * (24 + 8 * b.hit)); } g.stroke(); }
   }
 
   hear() {   // steady sounds and how loud each one is from here
@@ -75,7 +100,7 @@ PF.Game = class {
   on(e) {
     const s = this.sim, p = s.p, S = this.snd; if (this.mode === 'title') return; const pan = e.x === undefined ? 0 : clamp((e.x - this.cam) / 11, -1, 1), far = e.x === undefined ? 1 : 1 / (1 + Math.max(0, Math.abs(e.x - p.x) - 4) * .15);
     switch (e.k) {
-      case 'stop': S.play('brake'); S.play('door'); this.banner = s.n <= 2 ? { text: this.T.go, t: 0, d: 2 } : null; if (s.n > 2) this.banner = { text: `${this.T.light} ${s.n}`, t: 0, d: 1.4 }; break;
+      case 'stop': S.play('brake'); S.play('door'); this.banner = s.n <= 2 ? { text: this.T.go, t: 0, d: 2 } : null; if (s.n > 2) this.banner = { text: `${this.T.light} ${s.n}`, t: 0, d: 1.4 }; if (s.van.lane === 1 && (s.n === 1 || s.n % 3 !== 0)) this.baldComes(true); break;
       case 'out': this.say('out', 'z', 1.1); S.play('jump'); break;
       case 'jump': S.play('jump'); this.dust(e.x, e.z, 5, 1.6, '#d9c9ab'); break;
       case 'leap': S.play('whoosh'); this.dust(e.x, e.z, 9, 2.4, '#d9c9ab'); break;
@@ -128,43 +153,58 @@ PF.Game = class {
     const [sx, sy, sc] = D.sun; if (D.night > .6) { g.fillStyle = `rgba(255,255,255,${(D.night - .6) * 1.6})`; for (let i = 0; i < 60; i++) { const x = (i * 197.3) % W, y = (i * 71.7) % 200; g.fillRect(x, y, 1.6 + i % 2, 1.6 + i % 2); } }
     { const X = W * sx, gr = g.createRadialGradient(X, sy, 10, X, sy, 230); gr.addColorStop(0, sc); gr.addColorStop(.16, sc); gr.addColorStop(.2, 'rgba(255,240,190,.45)'); gr.addColorStop(1, 'rgba(255,230,170,0)'); g.fillStyle = gr; g.fillRect(X - 230, sy - 230, 460, 460); }
     g.fillStyle = 'rgba(255,255,255,.72)'; for (let i = 0; i < 6; i++) { const x = ((i * 331 - this.cam * 3 + t * 4) % (W + 400) + W + 400) % (W + 400) - 200, y = 44 + (i * 47) % 120; g.beginPath(); g.ellipse(x, y, 74, 13, 0, 0, TAU); g.ellipse(x - 20, y - 11, 34, 16, 0, 0, TAU); g.ellipse(x + 22, y - 8, 28, 13, 0, 0, TAU); g.fill(); }
-    // towers far away
-    g.fillStyle = 'rgba(95,115,150,.42)'; const c1 = this.cam * PX * .12; for (let i = Math.floor((c1 - W) / 70); i < (c1 + W) / 70; i++) { const h = 70 + ((i * 7919) % 13 + 13) % 13 * 11; g.fillRect(W / 2 + i * 70 - c1, 330 - h, 40 + ((i * 31) % 5 + 5) % 5 * 7, h); }
-    const k = .86, step = 318 * k + 26, c2 = this.cam * PX * .42; g.fillStyle = '#8b8078'; g.fillRect(-W, 326, W * 3, 40);
-    for (let i = Math.floor((c2 - W * .5) / step) - 1; i < (c2 + W * .5) / step + 1; i++) { const x = W / 2 + i * step - c2, m6 = (i % 6 + 6) % 6, j = [0, 1, 4, 5, 3, 2][m6] + 6 * (((i - m6) / 6 % 4 + 4) % 4); if (i % 3 === 0) PF.tree(g, ((i % 5) + 5) % 5 === 4 ? 4 : 3, x - 12, 352, .5, t); PF.house(g, j, x, 350, k, D.night); }
-    g.fillStyle = '#c9b99c'; g.fillRect(-W, 346, W * 3, 13); g.fillStyle = 'rgba(60,40,50,.25)'; g.fillRect(-W, 357, W * 3, 3); g.fillStyle = '#6a6770'; g.fillRect(-W, 360, W * 3, 40);
+    // a hazy city behind
+    g.fillStyle = 'rgba(120,130,150,.32)'; const c1 = this.cam * PX * .12; for (let i = Math.floor((c1 - W) / 70); i < (c1 + W) / 70; i++) { const h = 50 + ((i * 7919) % 13 + 13) % 13 * 9; g.fillRect(W / 2 + i * 70 - c1, 330 - h, 40 + ((i * 31) % 5 + 5) % 5 * 7, h); }
+    g.fillStyle = '#6f8a62'; g.fillRect(-W, 316, W * 3, 40); g.fillStyle = '#c3a47e'; g.fillRect(-W, 346, W * 3, 14); g.fillStyle = '#6f6c75'; g.fillRect(-W, 360, W * 3, 40);
+    // the real north side, laid out from the lights we have met
+    const J = this.sim.J; if (this.jj !== J) { this.jj = J; this.places = PF.layout(J); } const c2 = this.cam * PF.BG; for (const b of this.places) { const x = W / 2 + b.x - c2; if (x > W * 1.05 || x + b.w < -W * .05) continue; PF.building(g, b.name, x, 350, D.night); }
+    g.fillStyle = 'rgba(150,105,72,.5)'; for (let i = Math.floor((c2 - W) / 90); i < (c2 + W) / 90; i++) { const h = ((i * 7919) % 11 + 11) % 11; g.beginPath(); g.ellipse(W / 2 + i * 90 - c2 + h * 4, 354 + h % 3, 24 + h * 3, 2.4, 0, 0, TAU); g.fill(); } g.fillStyle = '#e3dac6'; g.fillRect(-W, 357, W * 3, 3);
+    for (const j of J) { const x0 = W / 2 + (j.S - 13.2) * PF.BG - c2; if (x0 > W || x0 < -700) continue; g.fillStyle = '#7b7880'; poly0(g, [[x0 + 12, 349], [x0 + 156, 349], [x0 + 166, 361], [x0 + 1, 361]]); this.corner(g, x0, PF.lightAt(j.n), t); }
     // the other half of the avenue, going the other way
-    for (let i = 0; i < 9; i++) { const v = 7 + (i * 3 % 4), R = 120, x = ((i * 27.3 + t * v) % R + R) % R - R / 2 + this.cam * .6, X = W / 2 + (x - this.cam * .6) * PX * .56; if (X < -160 || X > W + 160) continue; const kind = ['hatch', 'sedan', 'chapa2', 'pickup', 'txopela'][i % 5]; g.save(); g.translate(X, 384 + (i % 2) * 3); g.scale(-.56, .56); PF.vehicleSide(g, kind, i * 3, x); g.restore(); }
+    for (let i = 0; i < 9; i++) { const v = 7 + (i * 3 % 4), R = 120, x = ((i * 27.3 + t * v) % R + R) % R - R / 2 + this.cam * .6, X = W / 2 + (x - this.cam * .6) * PX * .56; if (X < -160 || X > W + 160) continue; const kind = ['hatch', 'sedan', 'chapa2', 'pickup', 'txopela'][i % 5]; g.save(); g.translate(X, 384 + (i % 2) * 3); g.scale(-.56, .56); PF.vehicleSide(g, kind, i * 7 + 2, x); g.restore(); }
+  }
+  // People on the far corner. At Ponto Final there are always more of them.
+  corner(g, x0, L, t) {
+    const who = (i, x, y, o, f = 1) => { g.save(); g.translate(x, y); g.scale(.37 * f, .37); PF.person(g, PF.look(i), { t: t + i, ...o }); g.restore(); }, walk = (i, v, a, b, y) => { const n = b - a, q = ((t * v * 20 + i * 97) % (2 * n)), x = q < n ? a + q : b - (q - n); who(i, x0 + x, y, { ph: t * v * 4.4 + i, run: 1 }, q < n ? 1 : -1); };
+    if (L.stop) { [[-40, 3, 1], [-58, 17, -1], [-92, 24, 1], [-128, 41, -1], [-146, 8, 1]].forEach(([x, i, f]) => who(i, x0 + x, 352, { mode: i === 24 ? 'offer' : i === 41 && Math.sin(t * .7) > .3 ? 'wave' : '' }, f)); walk(33, .9, -330, -170, 353); walk(12, 1.1, -20, 190, 354);
+      g.lineWidth = 2.4; for (let i = 0; i < 6; i++) { const x = x0 - 168 + i * 27; g.strokeStyle = '#c9322e'; g.beginPath(); g.roundRect(x, 340, 23, 16, 2); g.stroke(); g.strokeStyle = '#f1ede2'; g.beginPath(); g.moveTo(x + 1.5, 347); g.lineTo(x + 21.5, 347); g.stroke(); } }
+    else { walk(L.name.length + 5, .9, -240, -30, 353); walk(L.name.length + 14, 1.1, -10, 260, 354); who(28, x0 - 66, 352, { mode: Math.sin(t * .6) > .5 ? 'wave' : '' }); }
   }
   ground(g, W, D) {
     const V = this.V, s = this.sim, S = s.S, X0 = this.cam - W / PX, X1 = this.cam + W / PX, y = V.sy, quad = (x1, x2, z1, z2) => { g.beginPath(); g.moveTo(V.sx(x1, z1), y(z1)); g.lineTo(V.sx(x2, z1), y(z1)); g.lineTo(V.sx(x2, z2), y(z2)); g.lineTo(V.sx(x1, z2), y(z2)); g.closePath(); g.fill(); };
     // strip in the middle of the avenue
-    g.fillStyle = '#b9a07a'; g.fillRect(-W, 392, W * 3, 40); g.fillStyle = '#7f9a55'; for (let i = Math.floor(X0 / 1.3); i < X1 / 1.3; i++) { const h = ((i * 7919) % 11 + 11) % 11; g.beginPath(); g.ellipse(V.sx(i * 1.3 + h * .05, -.7), 409 + h % 4, 30 + h * 2, 5 + h % 3, 0, 0, TAU); g.fill(); } g.fillStyle = '#e5ddcc'; g.fillRect(-W, 418, W * 3, 6); g.fillStyle = '#a99f92'; g.fillRect(-W, 424, W * 3, 5);
-    const road = g.createLinearGradient(0, 428, 0, 596); road.addColorStop(0, '#6d6a74'); road.addColorStop(1, '#7c7882'); g.fillStyle = road; g.fillRect(-W, 428, W * 3, 172);
+    g.fillStyle = '#b48f68'; g.fillRect(-W, 392, W * 3, 40); g.fillStyle = '#8d8f58'; for (let i = Math.floor(X0 / 1.3); i < X1 / 1.3; i++) { const h = ((i * 7919) % 11 + 11) % 11; g.beginPath(); g.ellipse(V.sx(i * 1.3 + h * .05, -.7), 409 + h % 4, 14 + h * 2, 3 + h % 3, 0, 0, TAU); g.fill(); } g.fillStyle = '#cfc4b0'; g.fillRect(-W, 418, W * 3, 6); g.fillStyle = '#94897c'; g.fillRect(-W, 424, W * 3, 5); g.fillStyle = 'rgba(80,60,55,.35)'; for (let i = Math.floor(X0 / 1.6); i < X1 / 1.6; i++) g.fillRect(V.sx(i * 1.6, -.25), 418, 1.4, 11);
+    const road = g.createLinearGradient(0, 428, 0, 596); road.addColorStop(0, '#6f6b72'); road.addColorStop(1, '#7d777c'); g.fillStyle = road; g.fillRect(-W, 428, W * 3, 172);
     for (let i = Math.floor(X0 / 3); i < X1 / 3; i++) { const h = ((i * 104729) % 97 + 97) % 97; g.fillStyle = h % 3 ? 'rgba(40,35,50,.16)' : 'rgba(255,240,220,.08)'; g.beginPath(); g.ellipse(V.sx(i * 3, 1 + h % 5), y(1 + h % 5), 40 + h, 6 + h % 7, 0, 0, TAU); g.fill(); }
-    g.fillStyle = 'rgba(250,244,226,.85)'; for (let i = Math.floor(X0 / 4.4); i < X1 / 4.4; i++) { const x = i * 4.4; if (x < S - .5 && x > S - 13) continue; quad(x, x + 2, 3.28, 3.42); }
+    for (const j of s.J) { if (j.S > X1 + 14 || j.S < X0 - 2) continue; g.fillStyle = '#75717a'; g.beginPath(); g.moveTo(V.sx(j.S - 12.6, -1.4), 390); g.lineTo(V.sx(j.S - 5, -1.4), 390); g.lineTo(V.sx(j.S - 4.2, 0), 430); g.lineTo(V.sx(j.S - 13.4, 0), 430); g.fill(); }   // the strip opens at each side street
+    // tar patches, cracks and red sand blown in from the kerb
+    for (let i = Math.floor(X0 / 5); i < X1 / 5; i++) { const h = ((i * 48271) % 53 + 53) % 53, z = .6 + h % 5, x = i * 5 + h * .05; if (h % 3 === 0) { g.fillStyle = 'rgba(52,46,56,.33)'; quad(x, x + 1.2 + h % 3 * .5, z, z + .7); } else { g.strokeStyle = 'rgba(48,42,52,.32)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(V.sx(x, z), y(z)); g.lineTo(V.sx(x + .7, z + .22), y(z + .22)); g.lineTo(V.sx(x + 1.3, z + .05), y(z + .05)); g.lineTo(V.sx(x + 2.2, z + .34), y(z + .34)); g.stroke(); } }
+    g.fillStyle = 'rgba(186,126,84,.4)'; for (let i = Math.floor(X0 / 1.5); i < X1 / 1.5; i++) { const h = ((i * 7907) % 17 + 17) % 17; g.beginPath(); g.ellipse(V.sx(i * 1.5, 6.5), 588 - h * .2, 60 + h * 3, 5 + h * .5, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(V.sx(i * 1.5 + .6, .15), 431, 50 + h * 3, 3 + h * .15, 0, 0, TAU); g.fill(); }
+    g.fillStyle = 'rgba(250,244,226,.72)'; for (let i = Math.floor(X0 / 4.4); i < X1 / 4.4; i++) { const x = i * 4.4; if (x < S - .5 && x > S - 13) continue; quad(x, x + 2, 3.28, 3.42); }
     // pavement
-    const pv = g.createLinearGradient(0, 600, 0, 730); pv.addColorStop(0, '#d6c19a'); pv.addColorStop(1, '#c4a97f'); g.fillStyle = '#8f8578'; g.fillRect(-W, 594, W * 3, 10); g.fillStyle = '#efe6d2'; g.fillRect(-W, 590, W * 3, 7); g.fillStyle = pv; g.fillRect(-W, 603, W * 3, H);
+    const pv = g.createLinearGradient(0, 600, 0, 730); pv.addColorStop(0, '#cdb48f'); pv.addColorStop(1, '#bf9a72'); g.fillStyle = '#857a70'; g.fillRect(-W, 594, W * 3, 10); g.fillStyle = '#d9ceb9'; g.fillRect(-W, 590, W * 3, 7); g.fillStyle = pv; g.fillRect(-W, 603, W * 3, H);
     g.strokeStyle = 'rgba(120,85,60,.28)'; g.lineWidth = 1.6; g.beginPath(); for (let x = Math.floor(X0); x < X1; x++) { g.moveTo(V.sx(x, 7), y(7)); g.lineTo(V.sx(x, 12.5), y(12.5)); if (x % 2) { g.moveTo(V.sx(x, 6.7), 590); g.lineTo(V.sx(x, 6.7), 597); } } for (const z of [8, 9, 10, 11]) { g.moveTo(-W, y(z)); g.lineTo(W * 2, y(z)); } g.stroke();
-    for (let i = Math.floor(X0 / 2.2); i < X1 / 2.2; i++) { const h = ((i * 7907) % 31 + 31) % 31; g.fillStyle = h % 2 ? 'rgba(232,200,146,.55)' : 'rgba(150,104,72,.16)'; g.beginPath(); g.ellipse(V.sx(i * 2.2, 7.4 + h % 4), y(7.4 + h % 4), 26 + h * 1.6, 5 + h % 6, 0, 0, TAU); g.fill(); if (h % 5 === 0) { g.fillStyle = '#e5452c'; for (let j = 0; j < 9; j++) { const a = Math.sin(i * 12.9 + j * 78.2) * 43758.5, u = a - Math.floor(a), q = Math.sin(i * 39.3 + j * 11.1) * 24634.6, w = q - Math.floor(q); g.fillRect(V.sx(i * 2.2 + u * 2.6, 7.1 + w * 3.2), y(7.1 + w * 3.2), 5, 2.4); } } }
+    for (let i = Math.floor(X0 / 2.2); i < X1 / 2.2; i++) { const h = ((i * 7907) % 31 + 31) % 31; g.fillStyle = h % 2 ? 'rgba(178,112,72,.42)' : 'rgba(120,80,58,.17)'; g.beginPath(); g.ellipse(V.sx(i * 2.2, 7.2 + h % 4), y(7.2 + h % 4), 34 + h * 2, 6 + h % 7, 0, 0, TAU); g.fill(); if (h % 4 === 1) { g.fillStyle = 'rgba(178,112,72,.55)'; quad(i * 2.2, i * 2.2 + 1, 7 + h % 3, 8 + h % 3); g.fillStyle = 'rgba(214,190,156,.8)'; quad(i * 2.2 + .12, i * 2.2 + .5, 7.12 + h % 3, 7.6 + h % 3); } if (h % 5 === 0) { g.fillStyle = h % 2 ? '#e5452c' : '#e9b92c'; for (let j = 0; j < 9; j++) { const a = Math.sin(i * 12.9 + j * 78.2) * 43758.5, u = a - Math.floor(a), q = Math.sin(i * 39.3 + j * 11.1) * 24634.6, w = q - Math.floor(q); g.fillRect(V.sx(i * 2.2 + u * 2.6, 7.1 + w * 3.2), y(7.1 + w * 3.2), 5, 2.4); } } }
     // crossing street, zebra and stop line
-    g.fillStyle = '#77737d'; quad(S - 13, S - 4.6, 6.6, 13); g.fillStyle = '#efe6d2'; quad(S - 13.2, S - 13, 6.6, 13); quad(S - 4.6, S - 4.4, 6.6, 13);
+    g.fillStyle = '#77737d'; quad(S - 13, S - 4.6, 6.6, 13); g.fillStyle = '#d9ceb9'; quad(S - 13.2, S - 13, 6.6, 13); quad(S - 4.6, S - 4.4, 6.6, 13);
     g.fillStyle = 'rgba(250,246,232,.92)'; for (let z = .3; z < 6.5; z += .95) quad(S - 4, S - 1.2, z, z + .5); quad(S - .45, S - .1, .1, 6.6);
     // shade of the trees
     g.fillStyle = 'rgba(40,24,70,.15)'; for (let i = Math.floor(X0 / 12); i <= X1 / 12 + 1; i++) { const x = i * 12 + 5; for (let j = 0; j < 7; j++) { g.beginPath(); g.ellipse(V.sx(x + j * .9 - 1.5, 1 + j % 3), y(.6 + (j * 1.7) % 3.2), 62, 12, 0, 0, TAU); g.fill(); } }
   }
   things(g, W, t, D) {
     const s = this.sim, p = s.p, V = this.V, L = [], vis = (x, m = 13) => Math.abs(x - this.cam) < W / PX / 2 / .86 + m - 9; const add = (z, f) => L.push([z, f]);
-    for (let i = Math.floor((this.cam - 18) / 12); i <= (this.cam + 18) / 12; i++) { const x = i * 12 + 2; if (x < s.S - 2 && x > s.S - 15) continue; add(-.8, () => PF.tree(g, ((i * 3) % 10 + 10) % 10, V.sx(x, -.8), 414, .84, t)); }
+    const open = x => s.J.some(j => x < j.S - 2.6 && x > j.S - 14.6);
+    for (let i = Math.floor((this.cam - 18) / 14); i <= (this.cam + 18) / 14; i++) { const x = i * 14 + 2, p2 = x + 7, u = (i % 5 + 5) % 5; if (!open(x)) add(-.8, () => PF.tree(g, u, V.sx(x, -.8), 414, .66, t)); if (i % 2 === 0 && !open(p2)) add(-.7, () => PF.lampPost(g, V.sx(p2, -.7), 413, .74, D.night)); }
     const sig = s.phase === 'red' || s.phase === 'arrive' ? 'red' : 'green';
-    add(-.5, () => PF.signal(g, V.sx(s.S - .5, -.5), 416, .74, sig, t)); add(6.95, () => PF.signal(g, V.sx(s.S - .3, 6.95), V.sy(6.95), 1.02, sig, t));
-    const red = sig === 'red'; for (const c of s.cars) if (vis(c.x)) add(c.z, () => { PF.vehicle(g, c, V, { t, red, door: this.door, inside: c.hero ? G => this.inside(G, t) : c.kind === 'chapa2' ? G => this.others(G, c, t) : null }); if (c.hero && p.inVan) this.atDoor(g, t); });
+    add(-.5, () => PF.signal(g, V.sx(s.S - .5, -.5), 416, .74, sig, t)); const L0 = PF.lightAt(s.n); add(6.95, () => PF.signal(g, V.sx(s.S - .3, 6.95), V.sy(6.95), 1.02, sig, t, ['Av. Eduardo Mondlane', L0.street])); for (const j of s.J) if (PF.lightAt(j.n).stop && vis(j.S + 2.3)) add(6.96, () => PF.busStop(g, V.sx(j.S + 2.3, 6.96), V.sy(6.96), 1, 'Ponto Final'));
+    const red = sig === 'red'; for (const c of s.cars) if (vis(c.x)) add(c.z, () => { PF.vehicle(g, c, V, { t, red, door: this.door, yaw: c.hero ? this.yaw : 0, inside: c.hero ? G => this.inside(G, t) : c.kind === 'chapa2' ? G => this.others(G, c, t) : null }); if (c.hero && this.bald) this.baldHand(g, t, 0); if (c.hero && p.inVan) this.atDoor(g, t); });
     for (const m of s.motos) if (vis(m.x)) add(m.z, () => PF.moto(g, m, V, t, D.night));
     for (const q of s.props) if (vis(q.x)) add(q.type === 'crate' ? q.z : q.z - 3, () => PF.prop(g, q, V, t));
     const man = (L2, x, z, P, face, y = 0, al) => { const k = V.s(z); g.save(); if (al) g.globalAlpha = al; g.save(); g.globalAlpha *= .27; g.fillStyle = '#1a1430'; g.beginPath(); g.ellipse(V.sx(x, z) + 5, V.sy(z) + 1, (24 - Math.min(10, y * 9)) * k, 6 * k, 0, 0, TAU); g.fill(); g.restore(); g.translate(V.sx(x, z), V.sy(z) - y * PX * k); g.scale(face * k, k); PF.person(g, L2, P); g.restore(); };
     for (const q of s.peds) if (vis(q.x)) add(q.z, () => man(PF.look(q.look), q.x, q.z, { ph: q.ph, run: q.hit > .7 ? 0 : 1, t: t + q.look, ex: q.hit > 0 ? 'gasp' : 'calm' }, Math.sign(q.v)));
     for (const q of s.cross) if (vis(q.x) && q.z < 11) add(q.z, () => man(PF.look(q.look), q.x, Math.max(-1, q.z), { ph: q.ph, run: Math.abs(q.v) > 2 ? 1.5 : 1, t: t + q.look }, q.look % 2 ? 1 : -1));
     if (vis(s.stall.x)) { add(s.stall.z, () => PF.stall(g, s.stall, V, t, { busy: s.stall.queue.length > 0 || s.stall.here && !p.took && p.count < 6, ex: s.stall.here ? 'grin' : 'calm' })); s.stall.queue.forEach((q, i) => add(s.stall.z - .55 - i * .1, () => man({ ...PF.look(q.look), load: null }, s.stall.x - 1.55 - i * .85, s.stall.z - .6, { t: t + q.look, mode: i ? '' : 'offer' }, 1))); }
+    if (this.bald) { const q = this.bald; add(q.z, () => man(q.cap ? BALD2 : BALD, q.x, q.z, { ph: q.ph, run: q.walk ? 1 : 0, t, ex: q.ex, mode: q.duck ? 'knees' : q.cap && q.t > q.at + .5 && q.t < q.at + 1.5 ? 'wave' : '' }, 1)); add(q.z + .02, () => this.baldHand(g, t, 1)); }
     const sitting = this.mode === 'over' || s.phase === 'miss' && s.mt > 1.9;
     if (!p.inVan) {
       const ex = p.stumble > 0 ? 'gasp' : s.phase === 'miss' ? (sitting ? 'chew' : 'gasp') : s.stall.here && !p.took ? 'grin' : p.heat > .5 || s.phase === 'green' ? 'shout' : 'grin', run = clamp(Math.hypot(p.vx, p.vz) / 3, 0, 1) + clamp((Math.hypot(p.vx, p.vz) - 3.5) / 4, 0, 1);
@@ -191,16 +231,16 @@ PF.Game = class {
     g.save(); g.translate(V.sx(x, zz), V.sy(zz) - y * k); g.scale(-k * .96, k * .96); const drive = c.v > 3, P = f < 1 ? { mode: 'grab', lean: lerp(.5, .1, f), ex: 'shout', t } : { t, mode: this.boardedT < 2.4 && this.board ? 'wave' : drive ? 'slap' : 'hang', lean: drive ? .16 : .05, ex: this.boardedT < 2.4 || drive ? 'shout' : 'grin' };
     PF.person(g, PF.ZITO, P); g.restore();
   }
-  lampsAtNight(g, D) { const V = this.V; g.save(); g.globalCompositeOperation = 'lighter'; const st = this.sim.stall, p = this.sim.p, spots = [[st.x - .6, st.z, 230, .5]]; if (!p.inVan) spots.push([p.x, p.z, 120, .3]); for (let i = Math.floor((this.cam - 16) / 12); i <= (this.cam + 16) / 12; i++) spots.push([i * 12 + 8, 5.4, 300, .34]); for (const [x, z, r, a] of spots) { const X = V.sx(x, z), Y = V.sy(z), q = g.createRadialGradient(X, Y - 40, 10, X, Y - 40, r); q.addColorStop(0, `rgba(255,190,100,${a * D.night})`); q.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = q; g.fillRect(X - r, Y - r - 40, r * 2, r * 2); } g.restore(); }
-  petals(g, W, t) { for (let i = 0; i < 16; i++) { const x = ((i * 173 - this.cam * PX * .9 + Math.sin(t * .8 + i) * 40 - t * 14) % (W + 80) + W + 80) % (W + 80) - 40, y = (i * 97 + t * (34 + i % 5 * 7)) % 640; g.fillStyle = ['#ff5a2a', '#e8331f', '#a88be6'][i % 3]; g.globalAlpha = .8; g.beginPath(); g.ellipse(x, y, 5, 2.6, t * 1.7 + i, 0, TAU); g.fill(); } g.globalAlpha = 1; }
+  lampsAtNight(g, D) { const V = this.V; g.save(); g.globalCompositeOperation = 'lighter'; const st = this.sim.stall, p = this.sim.p, spots = [[st.x - .6, st.z, 230, .5]]; if (!p.inVan) spots.push([p.x, p.z, 120, .3]); for (let i = Math.floor((this.cam - 22) / 28); i <= (this.cam + 22) / 28; i++) spots.push([i * 28 + 9, 3.4, 360, .4]); for (const [x, z, r, a] of spots) { const X = V.sx(x, z), Y = V.sy(z), q = g.createRadialGradient(X, Y - 40, 10, X, Y - 40, r); q.addColorStop(0, `rgba(255,190,100,${a * D.night})`); q.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = q; g.fillRect(X - r, Y - r - 40, r * 2, r * 2); } g.restore(); }
+  petals(g, W, t) { for (let i = 0; i < 12; i++) { const x = ((i * 173 - this.cam * PX * .9 + Math.sin(t * .8 + i) * 40 - t * 14) % (W + 80) + W + 80) % (W + 80) - 40, y = (i * 97 + t * (34 + i % 5 * 7)) % 640; g.fillStyle = ['#ff5a2a', '#f0c42d', '#6f9a4a'][i % 3]; g.globalAlpha = .8; g.beginPath(); g.ellipse(x, y, 5, 2.6, t * 1.7 + i, 0, TAU); g.fill(); } g.globalAlpha = 1; }
   speed(g, W, a) { g.save(); g.globalAlpha = Math.min(1, a) * .3; g.strokeStyle = '#fff'; g.lineCap = 'round'; const d = Math.sign(this.sim.p.vx) || -1; for (let i = 0; i < 12; i++) { const y = 60 + (i * 137.7 + Math.floor(this.rt * 16 + i) * 61) % 600, e = i % 2 ? 0 : W, l = 60 + (i * 53) % 150; g.lineWidth = 2 + i % 3; g.beginPath(); g.moveTo(e, y); g.lineTo(e + (e ? -l : l), y); g.stroke(); } g.restore(); void d; }
 
   bubbles(g, W) {
     const s = this.sim, p = s.p, V = this.V, C = s.van; for (const q of this.says) {
-      let x, y; if (q.who === 'z') { x = V.sx(p.x, p.z); y = V.sy(p.z) - 138 - p.y * 60; } else if (q.who === 'm') { if (Math.abs(s.stall.x - this.cam) > 14) continue; x = V.sx(s.stall.x + .1, s.stall.z) - 10; y = V.sy(s.stall.z) - 142; } else if (q.who === 'd') { x = V.sx(C.x - 1.5, C.z); y = V.sy(C.z) - 122; } else if (q.who === 'v') { x = V.sx(C.x + 1.2, C.z); y = V.sy(C.z) - 116; } else { x = V.sx(p.x + 1, p.z); y = V.sy(p.z) - 175; }
+      let x, y; if (q.who === 'z') { x = V.sx(p.x, p.z); y = V.sy(p.z) - 138 - p.y * 60; } else if (q.who === 'm') { if (Math.abs(s.stall.x - this.cam) > 14) continue; x = V.sx(s.stall.x + .1, s.stall.z) - 10; y = V.sy(s.stall.z) - 142; } else if (q.who === 'd') { x = V.sx(C.x - 1.5, C.z); y = V.sy(C.z) - 122; } else if (q.who === 'j') { x = V.sx(C.x - 1.45, C.z); y = V.sy(C.z) - 118; } else if (q.who === 'c') { if (!this.bald) continue; x = V.sx(this.bald.x, this.bald.z); y = V.sy(this.bald.z) - 134; } else if (q.who === 'v') { x = V.sx(C.x + 1.2, C.z); y = V.sy(C.z) - 116; } else { x = V.sx(p.x + 1, p.z); y = V.sy(p.z) - 175; }
       const [pt, en] = PF.SAY[q.k], two = this.lang === 'en', a = back(q.t / .22) * (q.t > q.d - .15 ? (q.d - q.t) / .15 : 1); if (a <= 0) continue; const sh = q.k === 'famba' || q.k === 'hurry' || q.k === 'nice' ? Math.sin(q.t * 40) * 1.6 : 0;
       g.save(); g.font = `23px ${TITLE}`; let w = g.measureText(pt).width; g.font = `800 14px ${TEXT}`; if (two) w = Math.max(w, g.measureText(en).width); w += 34; const h = two ? 58 : 42, half = W / 2 / Math.max(1, this.zoom);
-      const mid = clamp(V.sx(p.x, p.z), W * .2, W * .8), z = Math.max(1, this.zoom), lo = mid - mid / z + w / 2 + 10, hi = mid + (W - mid) / z - w / 2 - 10, bx = clamp(x, lo, hi); void half; g.translate(bx, y + sh); g.scale(a, a); g.lineJoin = 'round';
+      const mid = clamp(V.sx(p.x, p.z), W * .2, W * .8), z = Math.max(1, this.zoom), lo = mid - mid / z + w / 2 + 10, hi = mid + (W - mid) / z - w / 2 - 10; let bx = clamp(x, lo, hi); void half; if (q.who === 'j' && this.says.some(o => o.who === 'z')) { bx = Math.max(lo, bx - w * .42); y += 34; } g.translate(bx, y + sh); g.scale(a, a); g.lineJoin = 'round';
       const tip = clamp(x - bx, -w / 2 + 20, w / 2 - 20); g.fillStyle = 'rgba(30,14,44,.28)'; g.beginPath(); g.roundRect(-w / 2 + 3, -h - 9, w, h, 15); g.fill(); g.fillStyle = q.who === 'z' ? '#fff3c4' : '#fff'; g.strokeStyle = '#2a1c3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(tip - 9, -14); g.lineTo(tip, 2); g.lineTo(tip + 11, -14); g.stroke(); g.beginPath(); g.roundRect(-w / 2, -h - 13, w, h, 15); g.stroke(); g.fill(); g.beginPath(); g.moveTo(tip - 8.5, -15); g.lineTo(tip, 0); g.lineTo(tip + 10, -15); g.fill();
       g.fillStyle = '#2a1c3a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `23px ${TITLE}`; g.fillText(pt, 0, two ? -h + 8 : -33); if (two) { g.font = `800 14px ${TEXT}`; g.fillStyle = '#7a6a86'; g.fillText(en, 0, -h + 30); } g.restore();
     }
@@ -243,11 +283,11 @@ PF.Game = class {
   }
   title(g, W, t) {
     const T = this.T, x = Math.max(44, W / 2 - 590), sh = g.createLinearGradient(0, 0, 0, H); sh.addColorStop(0, 'rgba(42,14,56,.55)'); sh.addColorStop(.42, 'rgba(42,14,56,0)'); sh.addColorStop(.7, 'rgba(42,14,56,0)'); sh.addColorStop(1, 'rgba(42,14,56,.78)'); g.fillStyle = sh; g.fillRect(0, 0, W, H);
-    this.sign(g, x + 10, 52, .98); this.big(g, T.sub, x + 14, 236, 34, '#ffe08a', 'left');
+    this.sign(g, x + 10, 52, .98); g.save(); g.translate(x + 300, 199); g.rotate(-.035); this.big(g, T.sub, 0, 0, 34, '#ffe08a'); g.restore();
     // three steps
     const bx = Math.min(W - 44, W / 2 + 590) - 416; [T.how1, T.how2, T.how3].forEach((h, i) => { const y = 84 + i * 70; g.fillStyle = 'rgba(42,18,56,.74)'; g.beginPath(); g.roundRect(bx, y - 29, 416, 58, 29); g.fill(); g.fillStyle = ['#ff5a3c', '#ffd23f', '#4be07a'][i]; g.beginPath(); g.arc(bx + 31, y, 21, 0, TAU); g.fill(); g.fillStyle = '#2a1238'; g.font = `26px ${TITLE}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), bx + 31, y + 1); g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `25px ${TITLE}`; g.fillText(h, bx + 66, y + 1, 336); });
     const a = 1 + Math.sin(t * 4.4) * .035; g.save(); g.translate(W / 2, H - 122); g.scale(a, a); this.big(g, this.touch ? T.play : T.keyplay, 0, 0, 50, '#ffffff'); g.restore(); this.small(g, this.touch ? T.touch : T.keys, W / 2, H - 74, 19, '#ffe9b8'); this.small(g, T.safe, W / 2, H - 42, 15, 'rgba(255,255,255,.86)');
-    if (this.best) this.big(g, `${T.best}: ${this.best} MT`, x + 14, 284, 24, '#fff', 'left'); this.small(g, T.by, W - 28, H - 20, 14, 'rgba(255,255,255,.75)', 'right'); this.buttons(g, W);
+    if (this.best) this.big(g, `${T.best}: ${this.best} MT`, bx + 208, 278, 24, '#fff'); this.small(g, T.by, W - 28, H - 36, 14, 'rgba(255,255,255,.8)', 'right'); this.small(g, T.map, W - 28, H - 18, 11, 'rgba(255,255,255,.7)', 'right'); this.buttons(g, W);
   }
   buttons(g, W) { const b = this.hit = [{ id: 'lang', x: 28, y: H - 60, w: 104, h: 40 }, { id: 'mute', x: 142, y: H - 60, w: 92, h: 40 }]; for (const q of b) { g.fillStyle = 'rgba(42,18,56,.8)'; g.beginPath(); g.roundRect(q.x, q.y, q.w, q.h, 20); g.fill(); } g.font = `19px ${TITLE}`; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = this.lang === 'pt' ? '#ffd23f' : 'rgba(255,255,255,.6)'; g.fillText('PT', 56, H - 39); g.fillStyle = this.lang === 'en' ? '#ffd23f' : 'rgba(255,255,255,.6)'; g.fillText('EN', 102, H - 39); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(78, H - 50, 2, 20); g.fillStyle = this.muted ? 'rgba(255,255,255,.5)' : '#fff'; g.fillText(this.T.m, 188, H - 39); if (this.muted) { g.fillRect(160, H - 40, 56, 3); } void W; }
   results(g, W, t) {
