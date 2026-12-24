@@ -1,0 +1,8 @@
+{
+  "name": "ponto-final",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "Only the test scripts need this file. The game itself has no build step.",
+  "scripts": { "bots": "node test/bots.js ok 20", "fuzz": "node test/fuzz.js 1" },
+  "devDependencies": { "@napi-rs/canvas": "^1.2.1" }
+}

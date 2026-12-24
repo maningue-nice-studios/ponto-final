@@ -1,0 +1,61 @@
+# Ponto Final
+
+**The red light run.** A small game from Maningue Nice Studios, set in Maputo.
+
+You are Zito, a cobrador. The chapa stops at a red light. Jump out, buy pão com badjia from Mama's stall, and get back to the door before the light turns green. If you are late, run, and leap for it.
+
+Portuguese and English. Everything people shout stays in Portuguese (with a word or two of Changana), with a translation underneath in the English version.
+
+## Play
+
+| | Keyboard | Touch |
+|---|---|---|
+| Run | arrows or WASD | drag on the left half |
+| Jump, and leap for the door | Space | tap on the right half |
+| Language, sound, pause | L, M, P | buttons on the title screen |
+
+A few things worth finding out:
+
+- Every badjia in the bread is worth 5 MT, up to six. The longer you wait for more, the later you run.
+- The driver revs just before the light changes.
+- Running in a straight line builds speed. Bumps and sharp turns lose it.
+- The faster the chapa is going when you catch the door, the bigger the tip.
+- Bring four badjias or more and one goes to the driver, who then waits a little longer at the next light.
+- It starts in the morning. Keep going and you reach the night.
+
+It is only a game. On a real street, always wait on the pavement.
+
+## Put it online
+
+There is no build step. In the repository settings, open Pages and serve the `main` branch from the root folder. To try it on your own computer, run any small web server in this folder.
+
+## How it is made
+
+Plain JavaScript drawing on one canvas, with no libraries.
+
+| File | What is in it |
+|---|---|
+| `js/base.js` | helpers, and every word in the game in both languages |
+| `js/sim.js` | the rules: running, jumping, traffic, the light. `PF.K` and `level(n)` hold the tuning |
+| `js/people.js` | the people, drawn from a small skeleton |
+| `js/street.js` | chapas, cars, motorbikes, Mama's stall, trees and buildings |
+| `js/game.js` | camera, speech bubbles, score, title and end screens |
+| `js/sound.js` | every sound and the radio tune, calculated from numbers |
+| `js/main.js` | keys, touch, gamepad, screen size |
+
+`js/sim.js` draws nothing, so scripts can play it. After `npm install`, `npm run bots` plays many games and prints how often each light is missed, and `npm run fuzz` presses random keys to look for anything that breaks.
+
+## Credits
+
+- **Manager of the Team, and the idea:** Natu
+- **Game Designer Lead:** Vivianne
+- **Test Lead:** Carlos
+- **Code, drawings and sound:** made with Claude
+
+Zito, Mama and everyone else are invented. So are the shops and the radio tune. The chapas were drawn after photographs of Maputo on Wikimedia Commons by MOPA Maputo and Cornelius Kibelka; no photograph is used in the game.
+
+Fonts: [Lilita One](https://fonts.google.com/specimen/Lilita+One) by Juan Montoreano and [Nunito](https://fonts.google.com/specimen/Nunito), both under the SIL Open Font License. The licences are in `fonts/`.
+
+## Licence
+
+GNU General Public License v3.0 or later, the same as the studio's first game. See `LICENSE`.
