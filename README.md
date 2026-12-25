@@ -1,5 +1,7 @@
 # Ponto Final
 
+**▶ Play here · Jogar aqui: <https://maningue-nice-studios.github.io/ponto-final/>**
+
 **The red light run.** A small game from Maningue Nice Studios, set in Maputo, on Avenida Eduardo Mondlane.
 
 You are Zito, a cobrador. The chapa stops at a red light. Jump out, buy pão com badjia from Mama's stall, and get back to the door before the light turns green. If you are late, run, and leap for it.
@@ -25,9 +27,9 @@ A few things worth finding out:
 
 It is only a game. On a real street, always wait on the pavement.
 
-## Put it online
+## Where it runs
 
-There is no build step. In the repository settings, open Pages and serve the `main` branch from the root folder. To try it on your own computer, run any small web server in this folder.
+The game is online at <https://maningue-nice-studios.github.io/ponto-final/>. That is the `main` branch, so a change pushed there goes live by itself. There is no build step. To try it on your own computer, run any small web server in this folder.
 
 ## How it is made
 
