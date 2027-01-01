@@ -2,7 +2,8 @@
 (() => {
   const cv = document.getElementById('game'), g = cv.getContext('2d', { alpha: false }), store = { get(k) { try { return localStorage.getItem('ponto-final.' + k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('ponto-final.' + k, v); } catch (e) { /* private window: play on without saving */ } } };
   const lang = store.get('lang') || ((navigator.language || 'en').toLowerCase().startsWith('pt') ? 'pt' : 'en'), snd = new PF.Sound();
-  const game = window.pontoFinal = new PF.Game({ lang, best: +store.get('best') || 0, sound: snd, save: v => store.set('best', v) }); game.muted = snd.muted = store.get('mute') === '1'; document.documentElement.lang = lang;
+  const game = window.pontoFinal = new PF.Game({ lang, best: +store.get('best') || 0, sound: snd, save: v => store.set('best', v),
+    tell: what => { (window.VISITS = window.VISITS || []).push(what); } }); /* counted by /visits.js on the studio's page, when it is there */ game.muted = snd.muted = store.get('mute') === '1'; document.documentElement.lang = lang;
   const keys = {}, tap = { jump: false, ok: false }, stick = { x: 0, y: 0, id: null };
   let W = 1280, scale = 1, limit = 2;
   const fit = () => { const w = innerWidth, h = innerHeight, r = Math.min(2, devicePixelRatio || 1); W = Math.max(1000, Math.min(1640, Math.round(720 * w / h))); const k = Math.min(w / W, h / 720); cv.style.width = W * k + 'px'; cv.style.height = 720 * k + 'px'; scale = Math.min(k * r, limit); cv.width = Math.round(W * scale); cv.height = Math.round(720 * scale); };

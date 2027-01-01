@@ -30,7 +30,7 @@ PF.Game = class {
     if (mode === 'title') for (let i = 0; i < 120 * 9 && this.sim.phase !== 'red'; i++) this.sim.step(1 / 120, {}); else for (let i = 0; i < 120 * 2.2; i++) this.sim.step(1 / 120, {});
     this.sim.ev.length = 0; this.cam = mode === 'title' ? this.sim.S + 3.4 : this.sim.van.x - 3;
   }
-  start() { this.runs++; this.fresh('play'); this.snd.play('start'); }
+  start() { if (this.o.tell) this.o.tell('play'); this.runs++; this.fresh('play'); this.snd.play('start'); }
 
   say(k, who, d = 1.6) { this.says = this.says.filter(s => s.who !== who); this.says.push({ k, who, t: 0, d }); this.snd.play('voice', { who, k }); }
   pop(text, x, z, col, size = 40, y = 130, ride) { this.pops.push({ text, x: ride ? x - this.sim.van.x : x, z, col, size, y, ride, t: 0 }); }
@@ -132,7 +132,7 @@ PF.Game = class {
       case 'hungry': setTimeout0(this, 1.6, () => this.end(true)); break;
     }
   }
-  end(hungry) { const s = this.sim, n = s.done | 0; this.mode = 'over'; this.overT = 0; this.over = { lights: n, money: s.money, total: s.total, hungry, got: s.p.count, record: s.money > this.best }; if (s.money > this.best) { this.best = s.money; if (this.o.save) this.o.save(this.best); } this.snd.play(this.over.record ? 'record' : 'end'); }
+  end(hungry) { const s = this.sim, n = s.done | 0; this.mode = 'over'; if (this.o.tell) this.o.tell('finish'); this.overT = 0; this.over = { lights: n, money: s.money, total: s.total, hungry, got: s.p.count, record: s.money > this.best }; if (s.money > this.best) { this.best = s.money; if (this.o.save) this.o.save(this.best); } this.snd.play(this.over.record ? 'record' : 'end'); }
 
   /* ------------------------------ drawing ------------------------------ */
   render(g, W) {
