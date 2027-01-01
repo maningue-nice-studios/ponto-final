@@ -31,6 +31,10 @@ It is only a game. On a real street, always wait on the pavement.
 
 The game is online at <https://maningue-nice-studios.github.io/ponto-final/>. That is the `main` branch, so a change pushed there goes live by itself. There is no build step. To try it on your own computer, run any small web server in this folder.
 
+## Counting visits
+
+Visits are counted with [GoatCounter](https://www.goatcounter.com), without cookies: how many people open the game, press play and reach the end of a run. It is set up in [`visits.js`](https://github.com/maningue-nice-studios/maningue-nice-studios.github.io/blob/main/visits.js) on the studio page, and the game plays the same without it.
+
 ## How it is made
 
 Plain JavaScript drawing on one canvas, with no libraries.
